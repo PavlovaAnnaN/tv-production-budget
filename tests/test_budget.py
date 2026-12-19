@@ -99,7 +99,7 @@ def test_excel_formulas_match_python(project, tmp_path):
     # бюджеты городов на «Сводной» совпадают с Python
     ws = wb["Сводная"]
     head = [c.value for c in ws[5]]
-    i_gross = head.index("Общая сумма затрат")
+    i_gross = head.index("Бюджет")
     i_stat = head.index("Статус")
     rows = {r[0]: r for r in ws.iter_rows(min_row=6, values_only=True) if r[0]}
     for c in s["cities"]:

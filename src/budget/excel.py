@@ -46,7 +46,7 @@ MONEY = '#,##0;-#,##0;"–"'
 PCT = "0.0%"
 
 TAX = "Параметры!$B$6"
-NET_LABEL, TAX_LABEL, GROSS_LABEL = "Итого без налогов", "Налоги", "Бюджет с налогами"
+NET_LABEL, TAX_LABEL, GROSS_LABEL = "Без налогов", "Налоги", "Бюджет"
 
 
 def q(name: str) -> str:
@@ -83,16 +83,16 @@ def sheet_title(ws: Worksheet, title: str, subtitle: str) -> None:
 # --- листы ------------------------------------------------------------------
 def build_params(wb: Workbook, p: Project) -> None:
     ws = wb.create_sheet("Параметры")
-    sheet_title(ws, "Параметры проекта", "Меняйте значения только здесь — формулы во всей книге ссылаются на этот лист")
+    sheet_title(ws, "Параметры", "Действуют во всей книге. Менять только здесь")
     rows = [("Проект", p.name), ("Сезон", p.season), ("Валюта", p.currency), ("Налоговая нагрузка", p.tax_rate)]
     for i, (k, v) in enumerate(rows, start=3):
         ws.cell(i, 1, k).font = BOLD
         ws.cell(i, 2, v).fill = F_INPUT
         style_row(ws, i, 1, 2)
     ws["B6"].number_format = PCT
-    ws["C6"] = "Бюджет с налогами = Итого / (1 − нагрузка)"
+    ws["C6"] = "Бюджет = Без налогов / (1 − нагрузка)"
     ws["C6"].font = MUTED
-    header(ws, 10, ["Город", "Лимит бюджета (с налогами)"])
+    header(ws, 10, ["Город", "Лимит"])
     for i, (city, limit) in enumerate(p.limits.items(), start=11):
         ws.cell(i, 1, city)
         ws.cell(i, 2, limit).number_format = MONEY
@@ -104,7 +104,7 @@ def build_params(wb: Workbook, p: Project) -> None:
 
 def build_reference(wb: Workbook, p: Project) -> None:
     ws = wb.create_sheet("Справочник")
-    sheet_title(ws, "Справочник статей", "Группы и статьи расходов. Порядок задаёт порядок строк во всех листах")
+    sheet_title(ws, "Справочник", "Разделы и статьи расходов. Порядок здесь = порядок строк в смете")
     header(ws, 4, ["Раздел", "Статья"])
     r = 5
     for g in p.groups:
@@ -136,9 +136,9 @@ def build_city(wb: Workbook, p: Project, city) -> dict:
     n = len(city.events)
     c_first, c_last = 4, 3 + max(n, 1)
     L_first, L_last = col(c_first), col(c_last)
-    sheet_title(ws, f"Смета: {city.name}", f"{p.name} · сезон {p.season} · суммы в {p.currency}")
+    sheet_title(ws, city.name, f"Сезон {p.season} · {p.currency}")
 
-    header(ws, 4, ["Статья / мероприятие", "Итого по городу", "Доля"] + [e.name for e in city.events])
+    header(ws, 4, ["Статья / мероприятие", "Итого", "Доля"] + [e.name for e in city.events])
     meta = [("ID", lambda e: e.id), ("Дата", lambda e: e.date), ("Формат", lambda e: e.type), ("Площадка", lambda e: e.venue)]
     for i, (label, get) in enumerate(meta, start=5):
         ws.cell(i, 1, label).font = BOLD
@@ -199,12 +199,12 @@ def build_city(wb: Workbook, p: Project, city) -> dict:
 
 def build_detail(wb: Workbook, p: Project) -> dict:
     ws = wb.create_sheet("Детальная смета")
-    sheet_title(ws, "Детальная смета по городам", "Статьи × города. Значения подтягиваются с листов городов через SUMIF")
+    sheet_title(ws, "Детальная смета", f"Статьи расходов по городам · сезон {p.season} · {p.currency}")
     cities = [c.name for c in p.cities]
     n = len(cities)
     c_tot, c_share = 2 + n, 3 + n
     header(ws, 4, ["Статья"] + cities + ["ИТОГО", "Доля"])
-    ws.cell(5, 1, "Мероприятий").font = BOLD
+    ws.cell(5, 1, "Количество мероприятий").font = BOLD
     for j, name in enumerate(cities):
         ws.cell(5, 2 + j, f"=COUNTA({q(name)}!$D$5:$AZ$5)")
     ws.cell(5, c_tot, f"=SUM(B5:{col(c_tot - 1)}5)")
@@ -243,9 +243,9 @@ def build_detail(wb: Workbook, p: Project) -> dict:
 
 def build_events(wb: Workbook, p: Project, city_info: dict) -> dict:
     ws = wb.create_sheet("Мероприятия")
-    sheet_title(ws, "Реестр мероприятий сезона", "Бюджеты подтягиваются с листов городов. Используйте фильтр по городу, формату или месяцу")
+    sheet_title(ws, "Мероприятия", f"Все мероприятия сезона {p.season} · {p.currency}")
     cols = ["№", "Город", "ID", "Мероприятие", "Формат", "Дата", "Месяц", "Площадка",
-            "Без налогов", "Налоги", "С налогами"]
+            "Без налогов", "Налоги", "Бюджет"]
     header(ws, 4, cols)
     rows = []
     for city in p.cities:
@@ -271,7 +271,7 @@ def build_events(wb: Workbook, p: Project, city_info: dict) -> dict:
         ws.cell(r, c, f"=SUBTOTAL(9,{col(c)}{first}:{col(c)}{last})")
     style_row(ws, r, 1, len(cols), F_TOTAL, BOLD, MONEY)
     ws.auto_filter.ref = f"A4:{col(len(cols))}{last}"
-    for c, w in zip(range(1, 12), [5, 18, 9, 22, 20, 12, 8, 30, 15, 13, 15]):
+    for c, w in zip(range(1, 12), [5, 18, 9, 26, 22, 12, 9, 30, 15, 13, 15]):
         ws.column_dimensions[col(c)].width = w
     ws.freeze_panes = "A5"
     return {"first": first, "last": last, "total_row": r}
@@ -287,8 +287,7 @@ def build_summary(wb: Workbook, p: Project, detail: dict, events: dict) -> dict:
     """«Сводная» — минимальная таблица: города, мероприятия, общая сумма затрат и контроль лимита.
     Детализация по разделам и статьям — на листе «Детальная смета»."""
     ws = wb.create_sheet("Сводная", 0)
-    sheet_title(ws, p.name, f"Сводная смета · сезон {p.season} · суммы в {p.currency} с налогами · "
-                            "лимиты — на листе «Параметры»")
+    sheet_title(ws, p.name, f"Сводная смета · сезон {p.season} · {p.currency} с налогами")
     D = q("Детальная смета")
     c_city, c_ev, c_gross, c_lim, c_left, c_stat = 1, 2, 3, 4, 5, 6
     bands = [(c_city, c_gross, "Бюджет по городам", BAND_CITY),
@@ -304,7 +303,7 @@ def build_summary(wb: Workbook, p: Project, detail: dict, events: dict) -> dict:
         for c in range(b1, b2 + 1):
             x = ws.cell(hr, c)
             x.fill, x.font, x.alignment = PatternFill("solid", fgColor=dark), WHITE_B, CENTER
-    titles = ["Город", "Количество\nмероприятий", "Общая сумма затрат", "Лимит", "Остаток", "Статус"]
+    titles = ["Город", "Количество\nмероприятий", "Бюджет", "Лимит", "Остаток", "Статус"]
     for c, t in enumerate(titles, start=1):
         x = ws.cell(hc, c, t)
         x.fill = PatternFill("solid", fgColor=band_of[c][3][0])
@@ -354,8 +353,7 @@ def build_summary(wb: Workbook, p: Project, detail: dict, events: dict) -> dict:
     ws.conditional_formatting.add(f"E{first}:E{tot}",
                                   CellIsRule(operator="lessThan", formula=["0"], font=Font(color="C00000", bold=True)))
 
-    ws.cell(tot + 2, 1, "Детализация по разделам и статьям — «Детальная смета», по мероприятиям — листы городов, "
-                        "графики — «Аналитика».").font = MUTED
+    ws.cell(tot + 2, 1, "Подробно: «Детальная смета», листы городов, «Аналитика».").font = MUTED
 
     for c, w in zip("ABCDEF", [24, 18, 22, 16, 15, 21]):
         ws.column_dimensions[c].width = w
@@ -367,14 +365,14 @@ def build_summary(wb: Workbook, p: Project, detail: dict, events: dict) -> dict:
 def build_analytics(wb: Workbook, p: Project, detail: dict, events: dict, summ: dict) -> dict:
     """«Аналитика» — структура расходов, календарь по месяцам и графики."""
     ws = wb.create_sheet("Аналитика", 1)
-    sheet_title(ws, "Аналитика бюджета", f"Сезон {p.season} · суммы в {p.currency}")
+    sheet_title(ws, "Аналитика", f"Сезон {p.season} · {p.currency}")
     D = q("Детальная смета")
     E = "Мероприятия"
     ev_rng = lambda c: f"{E}!${c}${events['first']}:${c}${events['last']}"
     T = col(detail["c_tot"])
 
     t2 = 5
-    ws.cell(t2 - 1, 1, "Структура расходов по разделам").font = BOLD
+    ws.cell(t2 - 1, 1, "Расходы по разделам").font = BOLD
     header(ws, t2, ["Раздел", "Без налогов", "Доля"])
     r = t2 + 1
     for g in p.groups:
@@ -392,8 +390,8 @@ def build_analytics(wb: Workbook, p: Project, detail: dict, events: dict, summ: 
     style_row(ws, r, 1, 3, F_TOTAL, BOLD, MONEY)
     ws.cell(r, 3).number_format = PCT
 
-    ws.cell(t2 - 1, 5, "Календарь бюджета по месяцам").font = BOLD
-    header(ws, t2, ["Месяц", "Мероприятий", "Бюджет с налогами"], start=5)
+    ws.cell(t2 - 1, 5, "Бюджет по месяцам").font = BOLD
+    header(ws, t2, ["Месяц", "Количество мероприятий", "Бюджет"], start=5)
     for m in range(12):
         rr = t2 + 1 + m
         ws.cell(rr, 5, MONTHS[m])
@@ -412,7 +410,7 @@ def build_analytics(wb: Workbook, p: Project, detail: dict, events: dict, summ: 
     sm = wb["Сводная"]
     gcol = sm[f"{summ['col_gross']}1"].column
     ch = BarChart()
-    ch.type, ch.style, ch.title = "bar", 10, "Бюджет с налогами по городам"
+    ch.type, ch.style, ch.title = "bar", 10, "Бюджет по городам"
     ch.add_data(Reference(sm, min_col=gcol, min_row=summ["city_first"], max_row=summ["city_last"]))
     ch.set_categories(Reference(sm, min_col=1, min_row=summ["city_first"], max_row=summ["city_last"]))
     ch.legend, ch.height, ch.width = None, 7.5, 16
@@ -427,7 +425,7 @@ def build_analytics(wb: Workbook, p: Project, detail: dict, events: dict, summ: 
     ch2.y_axis.numFmt = "#,##0"
     ws.add_chart(ch2, "I21")
 
-    for c, w in zip("ABCDEFG", [26, 16, 9, 3, 10, 13, 18]):
+    for c, w in zip("ABCDEFG", [26, 16, 9, 3, 10, 17, 18]):
         ws.column_dimensions[c].width = w
     return {"ws": ws, "month_first": m_first, "month_last": m_last}
 
@@ -435,26 +433,26 @@ def build_analytics(wb: Workbook, p: Project, detail: dict, events: dict, summ: 
 def build_checks(wb: Workbook, p: Project, detail: dict, events: dict, summ: dict, an: dict,
                  city_info: dict, issues: list[Issue]) -> None:
     ws = wb.create_sheet("Проверки")
-    sheet_title(ws, "Контрольные проверки", "Сверки считаются формулами и обновляются при любом изменении сметы")
-    header(ws, 4, ["Проверка", "Значение", "Ожидается", "Результат"])
+    sheet_title(ws, "Проверки", "Пересчитываются при любом изменении сметы")
+    header(ws, 4, ["Проверка", "Факт", "Ожидается", "Результат"])
     D, T = q("Детальная смета"), col(detail["c_tot"])
     ev = lambda c: f"Мероприятия!${c}${events['first']}:${c}${events['last']}"
     checks = [
-        ("Сводная: бюджет = сумма бюджетов мероприятий",
+        ("Сводная = сумма мероприятий",
          f"=Сводная!{summ['col_gross']}{summ['city_total']}", f"=SUM({ev('K')})"),
-        ("Детальная смета: итог = сумма разделов",
+        ("Детальная смета = сумма разделов",
          f"={D}!{T}{detail['net_row']}", "=" + "+".join(f"{D}!{T}{r}" for r in detail["group_rows"].values())),
-        ("Календарь: бюджет по месяцам = общий бюджет",
+        ("Аналитика: сумма по месяцам = бюджет",
          f"=SUM(Аналитика!G{an['month_first']}:G{an['month_last']})", f"=Сводная!{summ['col_gross']}{summ['city_total']}"),
     ]
     for city in p.cities:
         i = city_info[city.name]
         sh = q(city.name)
-        checks.append((f"{city.name}: итог = сумма мероприятий",
+        checks.append((f"{city.name} = сумма мероприятий",
                        f"={sh}!B{i['net_row']}",
                        f"=SUM({sh}!{col(i['c_first'])}{i['net_row']}:{col(i['c_last'])}{i['net_row']})"))
     checks += [
-        ("У всех мероприятий указана дата", f"=COUNT({ev('F')})", f"=COUNTA({ev('C')})"),
+        ("Даты указаны у всех мероприятий", f"=COUNT({ev('F')})", f"=COUNTA({ev('C')})"),
         ("Города с превышением лимита", f"=COUNTIF(Сводная!{summ['col_status']}{summ['city_first']}:{summ['col_status']}{summ['city_last']},\"Превышен\")", 0, "warn"),
     ]
     r = 5
@@ -464,7 +462,8 @@ def build_checks(wb: Workbook, p: Project, detail: dict, events: dict, summ: dic
         ws.cell(r, 2, a)
         ws.cell(r, 3, b)
         ws.cell(r, 4, f"=IF(ABS(B{r}-C{r})<1,\"OK\",\"{bad}\")")
-        style_row(ws, r, 1, 4, fmt=MONEY)
+        count_row = name.startswith(("Даты", "Города"))
+        style_row(ws, r, 1, 4, fmt="0" if count_row else MONEY)
         ws.cell(r, 4).alignment = CENTER
         r += 1
     rng = f"D5:D{r - 1}"
@@ -473,11 +472,11 @@ def build_checks(wb: Workbook, p: Project, detail: dict, events: dict, summ: dic
     ws.conditional_formatting.add(rng, CellIsRule(operator="equal", formula=['"ВНИМАНИЕ"'], fill=F_TOTAL))
 
     r += 2
-    ws.cell(r, 1, "Проверки исходных данных при сборке (Python)").font = BOLD
+    ws.cell(r, 1, "Проверка исходных данных").font = BOLD
     ws.cell(r + 1, 1, f"Собрано: {datetime.now():%d.%m.%Y %H:%M}").font = MUTED
     r += 2
     if not issues:
-        ws.cell(r, 1, "✔ Ошибок и предупреждений нет").font = Font(color="2E7D32", bold=True)
+        ws.cell(r, 1, "✔ Замечаний нет").font = Font(color="2E7D32", bold=True)
     for it in issues:
         ws.cell(r, 1, str(it)).font = Font(color="C00000" if it.level == "error" else "B26A00")
         r += 1
