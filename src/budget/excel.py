@@ -291,7 +291,7 @@ def build_summary(wb: Workbook, p: Project, detail: dict, events: dict) -> dict:
                             "лимиты — на листе «Параметры»")
     D = q("Детальная смета")
     c_city, c_ev, c_gross, c_lim, c_left, c_stat = 1, 2, 3, 4, 5, 6
-    bands = [(c_city, c_gross, "Затраты", BAND_CITY),
+    bands = [(c_city, c_gross, "Бюджет по городам", BAND_CITY),
              (c_lim, c_stat, "Контроль лимита", BAND_LIMIT)]
     band_of = {c: b for b in bands for c in range(b[0], b[1] + 1)}
     band_starts = {b[0] for b in bands}
@@ -304,7 +304,7 @@ def build_summary(wb: Workbook, p: Project, detail: dict, events: dict) -> dict:
         for c in range(b1, b2 + 1):
             x = ws.cell(hr, c)
             x.fill, x.font, x.alignment = PatternFill("solid", fgColor=dark), WHITE_B, CENTER
-    titles = ["Город", "Мероприятий", "Общая сумма затрат", "Лимит", "Остаток", "Статус"]
+    titles = ["Город", "Количество\nмероприятий", "Общая сумма затрат", "Лимит", "Остаток", "Статус"]
     for c, t in enumerate(titles, start=1):
         x = ws.cell(hc, c, t)
         x.fill = PatternFill("solid", fgColor=band_of[c][3][0])
