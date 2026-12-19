@@ -1,10 +1,10 @@
 # Смета ТВ-проекта: несколько городов, несколько мероприятий в каждом
 
-[![Сборка сметы](https://github.com/USERNAME/tv-production-budget/actions/workflows/build.yml/badge.svg)](https://github.com/USERNAME/tv-production-budget/actions/workflows/build.yml)
+[![Сборка сметы](https://github.com/PavlovaAnnaN/tv-production-budget/actions/workflows/build.yml/badge.svg)](https://github.com/PavlovaAnnaN/tv-production-budget/actions/workflows/build.yml)
 
 Автоматизированная смета производства для гастрольного телевизионного шоу. За сезон проходит **25 мероприятий в 6 городах**: кастинги, съёмочные дни, вечеринки участников и гала-концерт. Бюджет проекта составляет **89,3 млн ₽** с налогами.
 
-**📊 [Онлайн-дашборд](https://USERNAME.github.io/tv-production-budget/)  ·  ⬇ [Скачать смету (.xlsx)](output/smeta_2026.xlsx)**
+**📊 [Онлайн-дашборд](https://PavlovaAnnaN.github.io/tv-production-budget/)  ·  ⬇ [Скачать смету (.xlsx)](output/smeta_2026.xlsx)**
 
 > Данные демонстрационные: структура взята из реальной практики, цифры вымышленные.
 
