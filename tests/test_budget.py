@@ -111,5 +111,5 @@ def test_excel_formulas_match_python(project, tmp_path):
     assert rows["ИТОГО"][i_gross] == pytest.approx(s["total_gross"])
 
     # все контрольные сверки (кроме лимитов) проходят
-    results = [r for r in wb["Проверки"].iter_rows(min_row=5, max_col=4, values_only=True) if r[3]]
-    assert results and all(r[3] in ("OK", "ВНИМАНИЕ") for r in results), results
+    results = [r for r in wb["Проверки"].iter_rows(min_row=5, max_col=5, values_only=True) if r[4]]
+    assert len(results) >= 6 and all(r[4] in ("OK", "ВНИМАНИЕ") for r in results), results

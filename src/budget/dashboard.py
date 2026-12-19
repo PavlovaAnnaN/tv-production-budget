@@ -63,8 +63,8 @@ const fmt = v => new Intl.NumberFormat('ru-RU',{maximumFractionDigits:0}).format
 const mln = v => (v/1e6).toLocaleString('ru-RU',{maximumFractionDigits:1}) + ' млн';
 const pal = ['#1F3A5F','#3E6A9A','#6E97C2','#A7C3DF','#E0A458','#C9733D','#8C8C8C','#5B8E7D'];
 document.getElementById('kpis').innerHTML = [
-  ['Бюджет с налогами', mln(D.total_gross) + ' ' + D.currency],
-  ['Без налогов', mln(D.total_net) + ' ' + D.currency],
+  ['Бюджет', mln(D.total_gross) + ' ' + D.currency],
+  ['Сумма без налогов', mln(D.total_net) + ' ' + D.currency],
   ['Налоги', mln(D.total_tax) + ' ' + D.currency],
   ['Городов', D.cities_count], ['Мероприятий', D.events_count]
 ].map(([k,v]) => `<div class="kpi"><span>${k}</span><b>${v}</b></div>`).join('');
@@ -81,7 +81,7 @@ new Chart(months, {type:'bar', data:{labels:D.months.map(m=>m.month), datasets:[
   options:{maintainAspectRatio:false, plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=>fmt(c.raw)}}},
            scales:{y:{ticks:{callback:v=>mln(v)}}}}});
 
-document.getElementById('ctable').innerHTML = '<tr><th>Город</th><th class="n">Мероприятий</th><th class="n">Без налогов</th><th class="n">С налогами</th><th class="n">Доля</th><th class="n">Лимит</th><th class="n">Остаток</th><th>Статус</th></tr>' +
+document.getElementById('ctable').innerHTML = '<tr><th>Город</th><th class="n">Мероприятий</th><th class="n">Сумма</th><th class="n">Бюджет</th><th class="n">Доля</th><th class="n">Лимит</th><th class="n">Остаток</th><th>Статус</th></tr>' +
   D.cities.map(c => `<tr><td>${c.city}</td><td class="n">${c.events}</td><td class="n">${fmt(c.net)}</td><td class="n">${fmt(c.gross)}</td>
    <td class="n">${(c.share*100).toFixed(1)}%</td><td class="n">${c.limit?fmt(c.limit):'—'}</td><td class="n">${c.left!=null?fmt(c.left):'—'}</td>
    <td class="${c.left!=null&&c.left<0?'bad':'ok'}">${c.limit==null?'—':(c.left<0?'Превышен':'В лимите')}</td></tr>`).join('');
@@ -90,7 +90,7 @@ const sel = document.getElementById('cityFilter');
 D.cities.forEach(c => sel.insertAdjacentHTML('beforeend', `<option>${c.city}</option>`));
 function renderEvents() {
   const rows = D.events.filter(e => !sel.value || e.city === sel.value);
-  document.getElementById('etable').innerHTML = '<tr><th>Дата</th><th>Город</th><th>Мероприятие</th><th>Площадка</th><th class="n">С налогами</th></tr>' +
+  document.getElementById('etable').innerHTML = '<tr><th>Дата</th><th>Город</th><th>Мероприятие</th><th>Площадка</th><th class="n">Бюджет</th></tr>' +
     rows.map(e => `<tr><td>${e.date.split('-').reverse().join('.')}</td><td>${e.city}</td><td>${e.name}</td><td>${e.venue}</td><td class="n">${fmt(e.gross)}</td></tr>`).join('');
 }
 sel.onchange = renderEvents; renderEvents();
