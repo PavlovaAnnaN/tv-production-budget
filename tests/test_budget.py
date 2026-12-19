@@ -99,18 +99,13 @@ def test_excel_formulas_match_python(project, tmp_path):
     # бюджеты городов на «Сводной» совпадают с Python
     ws = wb["Сводная"]
     head = [c.value for c in ws[5]]
-    i_net = head.index("Без налогов")
-    i_gross = head.index("Бюджет\nс налогами")
+    i_gross = head.index("Общая сумма затрат")
     i_stat = head.index("Статус")
     rows = {r[0]: r for r in ws.iter_rows(min_row=6, values_only=True) if r[0]}
     for c in s["cities"]:
         row = rows[c["city"]]
         assert row[1] == c["events"]
-        assert row[i_net] == pytest.approx(c["net"])
         assert row[i_gross] == pytest.approx(c["gross"])
-        # суммы по разделам совпадают с Python
-        for k, g in enumerate(project.groups):
-            assert row[2 + k] == pytest.approx(c["groups"][g.name])
         expected = "Превышен" if c["limit"] and c["gross"] > c["limit"] else "В лимите"
         assert row[i_stat] == expected
     assert rows["ИТОГО"][i_gross] == pytest.approx(s["total_gross"])

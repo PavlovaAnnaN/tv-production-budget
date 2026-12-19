@@ -1,7 +1,7 @@
 """Сборка сметы в Excel с живыми формулами.
 
 Структура книги:
-  Сводная          — единая таблица: города × разделы расходов, итоги, контроль лимитов
+  Сводная          — города: мероприятия, общая сумма затрат, контроль лимита
   Аналитика        — структура расходов, календарь по месяцам, графики
   Детальная смета  — статьи × города (SUMIF по листам городов)
   Мероприятия      — реестр всех мероприятий сезона с бюджетами
@@ -279,141 +279,89 @@ def build_events(wb: Workbook, p: Project, city_info: dict) -> dict:
 
 # Цвета блоков сводной таблицы: (шапка блока, заливка данных)
 BAND_CITY = ("1F3A5F", "FFFFFF")
-BAND_GROUPS = ("3E6A9A", "F3F7FC")
-BAND_TOTALS = ("2E5E4E", "EEF6F2")
 BAND_LIMIT = ("9C5B1B", "FDF5EC")
 THICK = Side(style="medium", color="1F3A5F")
-K_MONEY = '#,##0,;-#,##0,;"–"'  # отображение в тыс. ₽
 
 
 def build_summary(wb: Workbook, p: Project, detail: dict, events: dict) -> dict:
-    """«Сводная» — одна таблица: города × разделы расходов, итоги и контроль лимита."""
+    """«Сводная» — минимальная таблица: города, мероприятия, общая сумма затрат и контроль лимита.
+    Детализация по разделам и статьям — на листе «Детальная смета»."""
     ws = wb.create_sheet("Сводная", 0)
-    sheet_title(ws, p.name, f"Сводная смета · сезон {p.season} · суммы в тыс. {p.currency} · "
-                            "лимиты и ставка налога — на листе «Параметры»")
+    sheet_title(ws, p.name, f"Сводная смета · сезон {p.season} · суммы в {p.currency} с налогами · "
+                            "лимиты — на листе «Параметры»")
     D = q("Детальная смета")
-    groups = [g.name for g in p.groups]
-    ng = len(groups)
-
-    # раскладка столбцов
-    c_city, c_ev = 1, 2
-    g1, g2 = 3, 2 + ng
-    c_net, c_tax, c_gross, c_share = g2 + 1, g2 + 2, g2 + 3, g2 + 4
-    c_lim, c_left, c_stat = g2 + 5, g2 + 6, g2 + 7
-    bands = [(c_city, c_ev, "", BAND_CITY),
-             (g1, g2, "Расходы по разделам (без налогов)", BAND_GROUPS),
-             (c_net, c_share, "Итоги", BAND_TOTALS),
+    c_city, c_ev, c_gross, c_lim, c_left, c_stat = 1, 2, 3, 4, 5, 6
+    bands = [(c_city, c_gross, "Затраты", BAND_CITY),
              (c_lim, c_stat, "Контроль лимита", BAND_LIMIT)]
     band_of = {c: b for b in bands for c in range(b[0], b[1] + 1)}
     band_starts = {b[0] for b in bands}
     last_col = c_stat
 
-    # строка 4 — заголовки блоков, строка 5 — заголовки столбцов
     hr, hc = 4, 5
     for b1, b2, title, (dark, _) in bands:
-        if b2 > b1:
-            ws.merge_cells(start_row=hr, start_column=b1, end_row=hr, end_column=b2)
-        cell = ws.cell(hr, b1, title)
+        ws.merge_cells(start_row=hr, start_column=b1, end_row=hr, end_column=b2)
+        ws.cell(hr, b1, title)
         for c in range(b1, b2 + 1):
             x = ws.cell(hr, c)
             x.fill, x.font, x.alignment = PatternFill("solid", fgColor=dark), WHITE_B, CENTER
-    titles = (["Город", "Мероприятий"] + [g.replace(" и ", "\nи ").replace(" группы", "\nгруппы") for g in groups] +
-              ["Без налогов", "Налоги", "Бюджет\nс налогами", "Доля"] + ["Лимит", "Остаток", "Статус"])
+    titles = ["Город", "Мероприятий", "Общая сумма затрат", "Лимит", "Остаток", "Статус"]
     for c, t in enumerate(titles, start=1):
         x = ws.cell(hc, c, t)
         x.fill = PatternFill("solid", fgColor=band_of[c][3][0])
-        x.font, x.alignment = Font(bold=True, color="FFFFFF", size=9), CENTER
-    ws.row_dimensions[hr].height = 20
-    ws.row_dimensions[hc].height = 46
+        x.font, x.alignment = WHITE_B, CENTER
+    ws.row_dimensions[hr].height = 22
+    ws.row_dimensions[hc].height = 30
 
-    # строки городов
     first = hc + 1
     r = first
     for j, city in enumerate(p.cities):
         L = col(2 + j)
-        ws.cell(r, c_city, city.name).font = BOLD
+        ws.cell(r, c_city, city.name)
         ws.cell(r, c_ev, f"={D}!{L}5")
-        for k, gname in enumerate(groups):
-            ws.cell(r, g1 + k, f"={D}!{L}{detail['group_rows'][gname]}")
-        ws.cell(r, c_net, f"={D}!{L}{detail['net_row']}")
-        ws.cell(r, c_tax, f"={D}!{L}{detail['tax_row']}")
         ws.cell(r, c_gross, f"={D}!{L}{detail['gross_row']}")
+        ws.cell(r, c_lim, f"=IFERROR(VLOOKUP(A{r},Параметры!$A$11:$B$60,2,0),\"\")")
+        ws.cell(r, c_left, f"=IF(D{r}=\"\",\"\",D{r}-C{r})")
+        ws.cell(r, c_stat, f"=IF(D{r}=\"\",\"—\",IF(C{r}>D{r},\"Превышен\",\"В лимите\"))")
         r += 1
-    last = r - 1
-    tot = r
-    G, LM, LF = col(c_gross), col(c_lim), col(c_left)
-    for rr in range(first, last + 1):
-        ws.cell(rr, c_share, f"=IF(${G}${tot}=0,0,{G}{rr}/${G}${tot})")
-        ws.cell(rr, c_lim, f"=IFERROR(VLOOKUP(A{rr},Параметры!$A$11:$B$60,2,0),\"\")")
-        ws.cell(rr, c_left, f"=IF({LM}{rr}=\"\",\"\",{LM}{rr}-{G}{rr})")
-        ws.cell(rr, c_stat, f"=IF({LM}{rr}=\"\",\"—\",IF({G}{rr}>{LM}{rr},\"Превышен\",\"В лимите\"))")
-
-    # ИТОГО и доля раздела
+    last, tot = r - 1, r
     ws.cell(tot, c_city, "ИТОГО")
-    for c in range(c_ev, c_stat):
+    for c in (c_ev, c_gross, c_lim, c_left):
         ws.cell(tot, c, f"=SUM({col(c)}{first}:{col(c)}{last})")
-    ws.cell(tot, c_stat, f"=IF(COUNTIF({col(c_stat)}{first}:{col(c_stat)}{last},\"Превышен\")>0,"
-                         f"\"Превышений: \"&COUNTIF({col(c_stat)}{first}:{col(c_stat)}{last},\"Превышен\"),\"Все в лимите\")")
-    share_row = tot + 1
-    ws.cell(share_row, c_city, "Доля раздела")
-    N = col(c_net)
-    for c in range(g1, c_net + 1):
-        ws.cell(share_row, c, f"=IF(${N}${tot}=0,0,{col(c)}{tot}/${N}${tot})")
+    ws.cell(tot, c_stat, f"=IF(COUNTIF(F{first}:F{last},\"Превышен\")>0,"
+                         f"\"Превышений: \"&COUNTIF(F{first}:F{last},\"Превышен\"),\"Все в лимите\")")
 
-    # оформление тела таблицы
-    for rr in range(first, share_row + 1):
-        is_tot, is_share = rr == tot, rr == share_row
-        zebra = (rr - first) % 2 == 1 and not (is_tot or is_share)
+    for rr in range(first, tot + 1):
+        is_tot = rr == tot
+        ws.row_dimensions[rr].height = 24
         for c in range(1, last_col + 1):
             x = ws.cell(rr, c)
-            light = band_of[c][3][1]
-            if is_tot:
-                x.fill, x.font = F_TOTAL, BOLD
-            elif is_share:
-                x.fill, x.font = PatternFill("solid", fgColor="F2F2F2"), Font(italic=True, color="595959")
-            else:
-                x.fill = PatternFill("solid", fgColor="E9EEF5" if zebra and c <= 2 else light)
-            left = THICK if c in band_starts else THIN
-            top = THICK if is_tot else THIN
-            x.border = Border(left=left, right=THICK if c == last_col else THIN, top=top, bottom=THIN)
-            if c == c_ev:
-                x.number_format, x.alignment = "0", Alignment(horizontal="center")
-            elif c in (c_share,) or is_share:
-                x.number_format = PCT
-            elif c > c_ev and c != c_stat:
-                x.number_format = K_MONEY
-        ws.cell(rr, c_gross).font = Font(bold=True, color=NAVY) if not is_tot else BOLD
-        ws.cell(rr, c_stat).alignment = CENTER
-    for c in range(1, last_col + 1):
-        ws.cell(share_row, c).border = Border(left=THICK if c in band_starts else THIN,
-                                              right=THICK if c == last_col else THIN,
-                                              top=THIN, bottom=THICK)
-    ws.cell(share_row, c_ev).number_format = "General"
+            x.fill = F_TOTAL if is_tot else PatternFill("solid", fgColor=band_of[c][3][1] if c > c_gross or (rr - first) % 2 == 0 else "EEF2F7")
+            x.font = BOLD if is_tot or c == c_city else Font()
+            x.border = Border(left=THICK if c in band_starts else THIN,
+                              right=THICK if c == last_col else THIN,
+                              top=THICK if is_tot else THIN,
+                              bottom=THICK if is_tot else THIN)
+            x.alignment = Alignment(horizontal="center" if c in (c_ev, c_stat) else None, vertical="center")
+            if c in (c_gross, c_lim, c_left):
+                x.number_format = MONEY
+        ws.cell(rr, c_gross).font = Font(bold=True, color=NAVY)
 
-    stat = f"{col(c_stat)}{first}:{col(c_stat)}{tot}"
-    S = col(c_stat)
-    ws.conditional_formatting.add(stat, FormulaRule(formula=[f'OR({S}{first}="Превышен",LEFT({S}{first},10)="Превышений")'],
+    stat = f"F{first}:F{tot}"
+    ws.conditional_formatting.add(stat, FormulaRule(formula=[f'OR(F{first}="Превышен",LEFT(F{first},10)="Превышений")'],
                                                     fill=F_BAD, font=Font(bold=True, color="9C0006")))
-    ws.conditional_formatting.add(stat, FormulaRule(formula=[f'OR({S}{first}="В лимите",{S}{first}="Все в лимите")'],
+    ws.conditional_formatting.add(stat, FormulaRule(formula=[f'OR(F{first}="В лимите",F{first}="Все в лимите")'],
                                                     fill=F_OK, font=Font(color="1E6B1E")))
-    ws.conditional_formatting.add(f"{LF}{first}:{LF}{tot}",
+    ws.conditional_formatting.add(f"E{first}:E{tot}",
                                   CellIsRule(operator="lessThan", formula=["0"], font=Font(color="C00000", bold=True)))
 
-    ws.cell(share_row + 2, 1, "Превышение лимита подсвечивается красным. Детализация по статьям — «Детальная смета», "
-                              "по мероприятиям — листы городов, графики — «Аналитика».").font = MUTED
+    ws.cell(tot + 2, 1, "Детализация по разделам и статьям — «Детальная смета», по мероприятиям — листы городов, "
+                        "графики — «Аналитика».").font = MUTED
 
-    widths = {c_city: 22, c_ev: 15, c_net: 13, c_tax: 11, c_gross: 14, c_share: 8, c_lim: 12, c_left: 11, c_stat: 20}
-    for c in range(1, last_col + 1):
-        ws.column_dimensions[col(c)].width = widths.get(c, 15)
-    for rr in range(first, share_row + 1):
-        ws.row_dimensions[rr].height = 22
-        for c in range(1, last_col + 1):
-            x = ws.cell(rr, c)
-            x.alignment = Alignment(horizontal=x.alignment.horizontal, vertical="center")
-    ws.freeze_panes = ws.cell(first, 2)
-    ws.sheet_view.zoomScale = 90
+    for c, w in zip("ABCDEF", [24, 18, 22, 16, 15, 21]):
+        ws.column_dimensions[c].width = w
+    ws.freeze_panes = ws.cell(first, 1)
     return {"city_first": first, "city_last": last, "city_total": tot,
-            "col_gross": G, "col_status": S}
+            "col_gross": "C", "col_status": "F"}
 
 
 def build_analytics(wb: Workbook, p: Project, detail: dict, events: dict, summ: dict) -> dict:
