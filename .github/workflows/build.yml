@@ -1,0 +1,66 @@
+name: Сборка сметы
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:          # запуск вручную кнопкой «Run workflow»
+  schedule:
+    - cron: "0 6 * * 1"       # каждый понедельник в 06:00 UTC
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Установка зависимостей
+        run: |
+          pip install -r requirements.txt
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libreoffice-calc
+
+      - name: Тесты (включая сверку формул Excel в LibreOffice)
+        run: pytest -v
+
+      - name: Проверка данных и сборка сметы
+        run: PYTHONPATH=src python -m budget build --out output --site _site
+
+      - name: Итоги в отчёт о запуске
+        run: cat output/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Смета как артефакт запуска
+        uses: actions/upload-artifact@v4
+        with:
+          name: smeta
+          path: output/
+
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: _site
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

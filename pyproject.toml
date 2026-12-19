@@ -1,0 +1,13 @@
+[project]
+name = "tv-production-budget"
+version = "1.0.0"
+description = "Автоматическая сборка сметы ТВ-проекта: несколько городов, несколько мероприятий в каждом"
+requires-python = ">=3.10"
+dependencies = ["openpyxl>=3.1", "PyYAML>=6.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
