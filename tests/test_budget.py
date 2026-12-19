@@ -72,7 +72,7 @@ def test_summary_consistency(project):
 def test_workbook_structure(project, tmp_path):
     out = build_workbook(project, [], tmp_path / "s.xlsx")
     wb = openpyxl.load_workbook(out)
-    assert wb.sheetnames[:3] == ["Сводная", "Детальная смета", "Мероприятия"]
+    assert wb.sheetnames[:4] == ["Сводная", "Детальная смета", "Мероприятия", "Аналитика"]
     for c in project.cities:
         assert c.name in wb.sheetnames
     assert {"Проверки", "Параметры", "Справочник"} <= set(wb.sheetnames)
@@ -98,16 +98,22 @@ def test_excel_formulas_match_python(project, tmp_path):
 
     # бюджеты городов на «Сводной» совпадают с Python
     ws = wb["Сводная"]
-    rows = {}
-    for r in ws.iter_rows(min_row=9, max_col=9, values_only=True):
-        rows[r[0]] = r
-        if r[0] == "ИТОГО":  # конец таблицы городов
-            break
+    head = [c.value for c in ws[5]]
+    i_net = head.index("Без налогов")
+    i_gross = head.index("Бюджет\nс налогами")
+    i_stat = head.index("Статус")
+    rows = {r[0]: r for r in ws.iter_rows(min_row=6, values_only=True) if r[0]}
     for c in s["cities"]:
-        assert rows[c["city"]][1] == c["events"]
-        assert rows[c["city"]][2] == pytest.approx(c["net"])
-        assert rows[c["city"]][4] == pytest.approx(c["gross"])
-    assert rows["ИТОГО"][4] == pytest.approx(s["total_gross"])
+        row = rows[c["city"]]
+        assert row[1] == c["events"]
+        assert row[i_net] == pytest.approx(c["net"])
+        assert row[i_gross] == pytest.approx(c["gross"])
+        # суммы по разделам совпадают с Python
+        for k, g in enumerate(project.groups):
+            assert row[2 + k] == pytest.approx(c["groups"][g.name])
+        expected = "Превышен" if c["limit"] and c["gross"] > c["limit"] else "В лимите"
+        assert row[i_stat] == expected
+    assert rows["ИТОГО"][i_gross] == pytest.approx(s["total_gross"])
 
     # все контрольные сверки (кроме лимитов) проходят
     results = [r for r in wb["Проверки"].iter_rows(min_row=5, max_col=4, values_only=True) if r[3]]
